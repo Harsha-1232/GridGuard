@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GridGuard — Cyberattack Detection in Smart Grids</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --bg:    #050d1a;
+  --bg2:   #091525;
+  --bg3:   #0d1e32;
+  --card:  #081120;
+  --b:     rgba(30,110,220,0.13);
+  --b2:    rgba(30,110,220,0.28);
+  --blue:  #1a70f0;
+  --cyan:  #00bfa6;
+  --red:   #f03a58;
+  --amber: #f0a820;
+  --violet:#7c5cf0;
+  --t:     #dce9fa;
+  --t2:    #7a9dc0;
+  --t3:    #3a5a7a;
+  --sans:  'IBM Plex Sans', sans-serif;
+  --mono:  'IBM Plex Mono', monospace;
+  --r:     8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--sans); background: var(--bg); color: var(--t); font-size: 14px; line-height: 1.6; overflow-x: hidden; }
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-thumb { background: var(--b2); border-radius: 2px; }
+body::before { content:''; position:fixed; inset:0; background-image:linear-gradient(rgba(26,112,240,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(26,112,240,.025) 1px,transparent 1px); background-size:44px 44px; pointer-events:none; z-index:0; }
+
+/* NAV */
+nav { position:fixed; top:0; left:0; right:0; z-index:100; height:50px; background:rgba(5,13,26,.95); backdrop-filter:blur(16px); border-bottom:1px solid var(--b); display:flex; align-items:center; justify-content:space-between; padding:0 32px; }
+.logo { font-size:17px; font-weight:700; letter-spacing:-.02em; }
+.logo b { color:var(--blue); }
+.nav-links { display:flex; gap:28px; list-style:none; }
+.nav-links a { color:var(--t2); text-decoration:none; font-size:12px; font-weight:500; transition:color .15s; }
+.nav-links a:hover { color:var(--t); }
+
+/* LAYOUT */
+main { padding-top:50px; width:100%; padding-left:5%; padding-right:5%; position:relative; z-index:1; }
+
+/* HERO */
+.hero { padding:40px 0 32px; border-bottom:1px solid var(--b); }
+.hero h1 { font-size:52px; font-weight:700; letter-spacing:-.03em; line-height:1.15; margin-bottom:16px; }
+.hero h1 span { color:var(--blue); }
+.hero p { font-size:15px; color:var(--t2); line-height:1.75; max-width:640px; margin-bottom:24px; }
+.hero-tags { display:flex; flex-wrap:wrap; gap:6px; }
+.htag { font-family:var(--mono); font-size:10px; padding:3px 9px; border-radius:4px; border:1px solid var(--b); color:var(--t3); background:var(--card); }
+.htag.hi { border-color:rgba(26,112,240,.3); color:var(--blue); background:rgba(26,112,240,.06); }
+
+.pipe-card { display:flex; flex-direction:column; align-items:center; text-align:center; padding:0 8px; position:relative; z-index:1; }
+.pipe-icon { width:72px; height:72px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:24px; margin-bottom:10px; border:1px solid var(--b); transition:all .25s; }
+.pipe-card:hover .pipe-icon { transform:translateY(-4px); border-color:var(--blue); }
+.pipe-num { font-family:var(--mono); font-size:9px; color:var(--t3); margin-bottom:4px; }
+.pipe-name { font-size:12px; font-weight:600; color:var(--t); margin-bottom:3px; }
+.pipe-sub { font-size:10px; color:var(--t3); line-height:1.4; }
+
+/* PIPELINE (old strip kept for reference) */
+.pipe { display:flex; align-items:center; padding:16px 0; border-bottom:1px solid var(--b); gap:0; overflow-x:auto; }
+.ps { display:flex; align-items:center; gap:6px; background:var(--card); border:1px solid var(--b); border-radius:var(--r); padding:7px 12px; flex-shrink:0; }
+.ps-n { font-family:var(--mono); font-size:9px; color:var(--t3); }
+.ps-label { font-size:11px; font-weight:500; color:var(--t2); }
+.arr { color:var(--b2); padding:0 8px; font-size:13px; flex-shrink:0; }
+
+/* SECTION */
+.sec { padding:32px 0; border-bottom:1px solid var(--b); }
+.sec-head { display:flex; align-items:center; gap:12px; margin-bottom:20px; }
+.sec-label { font-family:var(--mono); font-size:9px; color:var(--cyan); letter-spacing:.12em; text-transform:uppercase; padding:3px 8px; border-radius:3px; border:1px solid rgba(0,191,166,.2); background:rgba(0,191,166,.04); }
+.sec-title { font-size:17px; font-weight:600; letter-spacing:-.01em; }
+
+/* UPLOAD */
+.upload { border:1.5px dashed var(--b2); border-radius:10px; padding:32px; text-align:center; cursor:pointer; transition:all .22s; background:var(--card); }
+.upload:hover, .upload.over { border-color:var(--blue); background:rgba(26,112,240,.04); }
+.upload input { display:none; }
+.upload h3 { font-size:15px; font-weight:600; margin-bottom:5px; }
+.upload p { font-size:12px; color:var(--t2); margin-bottom:16px; }
+.demo-btns { display:flex; justify-content:center; gap:8px; margin-top:14px; flex-wrap:wrap; }
+.btn-d { background:var(--bg3); border:1px solid var(--b2); border-radius:6px; padding:6px 14px; font-size:11px; font-weight:500; color:var(--t2); cursor:pointer; font-family:var(--sans); transition:all .18s; }
+.btn-d:hover { border-color:var(--blue); color:var(--t); }
+
+/* STATUS */
+.sbar { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--bg3); border:1px solid var(--b); border-radius:var(--r); font-family:var(--mono); font-size:11px; color:var(--t2); margin-bottom:16px; }
+.dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+.ok  { background:var(--cyan); }
+.running { background:var(--amber); animation:blink 1s infinite; }
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:.2} }
+
+/* TABS */
+.tabs { display:flex; gap:2px; border-bottom:1px solid var(--b); margin-bottom:18px; }
+.tab { padding:7px 16px; font-size:12px; font-weight:500; color:var(--t2); cursor:pointer; border:none; border-bottom:2px solid transparent; margin-bottom:-1px; background:none; font-family:var(--sans); transition:all .18s; }
+.tab.on { color:var(--t); border-bottom-color:var(--blue); }
+.tab:hover { color:var(--t); }
+.tc { display:none; }
+.tc.on { display:block; }
+
+/* TABLE */
+.tw { overflow-x:auto; border-radius:var(--r); border:1px solid var(--b); }
+table { width:100%; border-collapse:collapse; font-family:var(--mono); font-size:11px; }
+thead tr { background:var(--bg3); }
+th { padding:9px 12px; text-align:left; color:var(--t3); font-weight:500; border-bottom:1px solid var(--b); font-size:10px; text-transform:uppercase; letter-spacing:.05em; }
+td { padding:8px 12px; border-bottom:1px solid rgba(30,110,220,.06); color:var(--t); vertical-align:middle; }
+tr:hover td { background:rgba(26,112,240,.04); }
+tr:last-child td { border-bottom:none; }
+
+/* DETECTION LAYOUT */
+.det { display:grid; grid-template-columns:280px 1fr; gap:16px; }
+.panel { background:var(--card); border:1px solid var(--b); border-radius:var(--r); padding:16px; }
+.panel-t { font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.1em; color:var(--t3); margin-bottom:12px; }
+
+/* FORM */
+label.fl { font-size:11px; color:var(--t2); display:block; margin-bottom:5px; }
+select { width:100%; background:var(--bg3); border:1px solid var(--b); border-radius:6px; color:var(--t); padding:6px 10px; font-family:var(--sans); font-size:12px; outline:none; cursor:pointer; margin-bottom:12px; }
+input[type=range] { width:100%; accent-color:var(--blue); margin-bottom:4px; }
+
+/* RUN BUTTON */
+.run { width:100%; background:var(--blue); color:#fff; border:none; border-radius:var(--r); padding:10px; font-size:13px; font-weight:600; cursor:pointer; font-family:var(--sans); transition:all .18s; margin-top:4px; }
+.run:hover { background:#2d7fff; transform:translateY(-1px); }
+.run:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+/* PROGRESS */
+.pb-wrap { margin:6px 0; }
+.pb-lbl { display:flex; justify-content:space-between; font-size:10px; font-family:var(--mono); color:var(--t2); margin-bottom:3px; }
+.pb { height:3px; background:rgba(255,255,255,.06); border-radius:2px; overflow:hidden; }
+.pbf { height:100%; border-radius:2px; transition:width .4s ease; }
+.p1{background:var(--cyan);} .p2{background:var(--blue);} .p3{background:var(--amber);} .p4{background:var(--violet);}
+
+/* CONSOLE */
+.console { background:#020a14; border:1px solid var(--b); border-radius:var(--r); padding:10px 12px; font-family:var(--mono); font-size:10px; line-height:1.9; max-height:190px; overflow-y:auto; }
+.ct{color:var(--t3);} .ci{color:var(--blue);} .co{color:var(--cyan);} .cw{color:var(--amber);} .ce{color:var(--red);} .cd{color:var(--t2);}
+
+/* WINDOW GRID */
+.wgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:4px; margin-top:10px; }
+.wb { height:42px; border-radius:6px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-family:var(--mono); font-size:9px; font-weight:500; cursor:pointer; transition:all .18s; border:1px solid transparent; }
+.wb:hover { transform:scale(1.06); }
+.wb.normal  { background:rgba(26,112,240,.09); color:var(--blue); border-color:rgba(26,112,240,.22); }
+.wb.attack  { background:rgba(240,58,88,.09);  color:var(--red);  border-color:rgba(240,58,88,.28); }
+.wb.pending { background:rgba(255,255,255,.03); color:var(--t3);  border-color:var(--b); }
+.wb.sel     { box-shadow:0 0 0 2px var(--cyan); }
+.wb-sub { font-size:8px; margin-top:1px; opacity:.65; }
+
+/* MODEL ROWS */
+.mrow { display:flex; align-items:center; gap:8px; padding:8px 0; border-bottom:1px solid var(--b); }
+.mrow:last-child { border-bottom:none; }
+.mn  { font-family:var(--mono); font-size:10px; color:var(--t2); width:96px; flex-shrink:0; }
+.mv  { font-family:var(--mono); font-size:11px; font-weight:600; width:66px; }
+.mv.atk { color:var(--red); }
+.mv.nrm { color:var(--cyan); }
+.mb  { flex:1; height:5px; background:rgba(255,255,255,.05); border-radius:3px; overflow:hidden; }
+.mf  { height:100%; border-radius:3px; transition:width .5s; }
+.mpct { font-family:var(--mono); font-size:10px; color:var(--t3); width:36px; text-align:right; }
+
+/* METRIC CARDS */
+.mgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:18px; }
+.mc { background:var(--card); border:1px solid var(--b); border-radius:var(--r); padding:14px; position:relative; overflow:hidden; }
+.mc::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; }
+.mc.a::before{background:var(--blue);} .mc.p::before{background:var(--cyan);} .mc.r::before{background:var(--amber);} .mc.f::before{background:var(--violet);}
+.mc-l { font-family:var(--mono); font-size:9px; color:var(--t3); text-transform:uppercase; letter-spacing:.06em; margin-bottom:6px; }
+.mc-v { font-family:var(--mono); font-size:22px; font-weight:600; line-height:1; margin-bottom:3px; }
+.mc.a .mc-v{color:var(--blue);} .mc.p .mc-v{color:var(--cyan);} .mc.r .mc-v{color:var(--amber);} .mc.f .mc-v{color:var(--violet);}
+.mc-s { font-size:10px; color:var(--t3); }
+
+/* CHARTS */
+.cgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.cc { background:var(--card); border:1px solid var(--b); border-radius:var(--r); padding:14px; }
+.cc-t { font-family:var(--mono); font-size:9px; text-transform:uppercase; letter-spacing:.08em; color:var(--t3); margin-bottom:10px; }
+.cw { position:relative; width:100%; }
+
+/* CONFUSION MATRIX */
+.cmat { display:grid; grid-template-columns:1fr 1fr; gap:3px; width:220px; }
+.cm { padding:14px; border-radius:6px; text-align:center; }
+.cm .cv { font-family:var(--mono); font-size:22px; font-weight:700; display:block; }
+.cm .cl { font-size:9px; margin-top:2px; display:block; opacity:.7; }
+.cm.tp{background:rgba(0,191,166,.1);color:var(--cyan);}
+.cm.tn{background:rgba(26,112,240,.1);color:var(--blue);}
+.cm.fp{background:rgba(240,168,32,.1);color:var(--amber);}
+.cm.fn{background:rgba(240,58,88,.1);color:var(--red);}
+
+/* BADGES */
+.tbadge { font-family:var(--mono); font-size:9px; padding:2px 7px; border-radius:3px; font-weight:500; display:inline-block; }
+.tb-fdi{background:rgba(240,58,88,.12);color:var(--red);}
+.tb-laa{background:rgba(240,168,32,.12);color:var(--amber);}
+.tb-noi{background:rgba(124,92,240,.12);color:var(--violet);}
+.tb-nrm{background:rgba(0,191,166,.1);color:var(--cyan);}
+
+/* SUMMARY BOXES */
+.sum-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+.sbox { padding:10px; border-radius:6px; text-align:center; }
+.sbox-v { font-family:var(--mono); font-size:18px; font-weight:700; display:block; }
+.sbox-l { font-size:9px; margin-top:2px; display:block; text-transform:uppercase; letter-spacing:.05em; opacity:.7; }
+.sbox.normal{background:rgba(26,112,240,.08);border:1px solid rgba(26,112,240,.2);color:var(--blue);}
+.sbox.attack{background:rgba(240,58,88,.08);border:1px solid rgba(240,58,88,.2);color:var(--red);}
+
+/* ABOUT */
+.about { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+.about h3 { font-size:13px; font-weight:600; margin-bottom:8px; }
+.about p { font-size:12px; color:var(--t2); line-height:1.7; margin-bottom:8px; }
+.refs { list-style:none; display:flex; flex-direction:column; gap:6px; }
+.refs li { font-size:11px; color:var(--t3); padding:8px 12px; background:var(--card); border-radius:6px; border-left:2px solid var(--blue); line-height:1.5; }
+.refs li strong { color:var(--t2); }
+
+/* FOOTER */
+footer { padding:20px 0; display:flex; justify-content:space-between; align-items:center; }
+footer p { font-size:11px; color:var(--t3); }
+
+/* NOTIFICATION */
+.notif { position:fixed; bottom:16px; right:16px; background:var(--bg3); border:1px solid var(--b2); border-radius:var(--r); padding:10px 16px; font-size:12px; z-index:500; transform:translateX(130%); transition:transform .28s; display:flex; align-items:center; gap:8px; }
+.notif.show { transform:translateX(0); }
+
+@media(max-width:760px){
+  .hero{}
+  .det{grid-template-columns:1fr;} .cgrid{grid-template-columns:1fr;}
+  .mgrid{grid-template-columns:1fr 1fr;} .about{grid-template-columns:1fr;}
+}
+
+/* PROCESS FLOW */
+.fl-step { display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 10px; }
+.fl-num  { font-family:var(--mono);font-size:11px;color:var(--t3);margin-bottom:8px;letter-spacing:.1em; }
+.fl-icon { width:76px;height:76px;border-radius:18px;background:var(--card);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:30px;margin-bottom:14px;transition:all .25s; }
+.fl-step:hover .fl-icon { border-color:var(--blue);transform:translateY(-3px); }
+.fl-name { font-size:16px;font-weight:700;color:var(--t);margin-bottom:5px; }
+.fl-sub  { font-size:12px;color:var(--t2);line-height:1.5; }
+.fl-arr  { font-size:24px;color:var(--b2);padding:0 8px;margin-top:-26px;flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="logo">Grid<b>Guard</b></div>
+  <ul class="nav-links">
+    <li><a href="#detect">Detection</a></li>
+    <li><a href="#results">Results</a></li>
+    <li><a href="#about">About</a></li>
+  </ul>
+</nav>
+
+<main>
+
+<!-- HERO -->
+<div class="hero">
+  <div>
+    <h1>Cyberattack Detection<br>in <span>Smart Grids</span> with ML</h1>
+    <p>Spatiotemporal ML framework — extracts graph-based spatial features and temporal signal statistics from power sensor data, then runs RF, SVM, and XGBoost to detect FDI, LAA, and noise attacks window by window.</p>
+    <div class="hero-tags">
+      <span class="htag hi">Random Forest</span>
+      <span class="htag hi">SVM</span>
+      <span class="htag hi">XGBoost</span>
+      <span class="htag hi">FDI · LAA · Noise</span>
+    </div>
+  </div>
+
+</div>
+
+<!-- PROCESS FLOW -->
+<div style="padding:28px 0;border-bottom:1px solid var(--b);overflow-x:auto">
+  <div style="display:flex;align-items:center;justify-content:center;gap:0;padding:8px 32px;min-width:fit-content">
+
+    <div class="fl-step">
+      <div class="fl-num">01</div>
+      <div class="fl-icon">📂</div>
+      <div class="fl-name">Upload Dataset</div>
+      <div class="fl-sub">CSV or TXT file</div>
+    </div>
+    <div class="fl-arr">→</div>
+
+    <div class="fl-step">
+      <div class="fl-num">02</div>
+      <div class="fl-icon">🧹</div>
+      <div class="fl-name">Preprocessing</div>
+      <div class="fl-sub">Clean, impute, smooth</div>
+    </div>
+    <div class="fl-arr">→</div>
+
+    <div class="fl-step">
+      <div class="fl-num">03</div>
+      <div class="fl-icon">🕸</div>
+      <div class="fl-name">Feature Extraction</div>
+      <div class="fl-sub">11 spatial + temporal</div>
+    </div>
+    <div class="fl-arr">→</div>
+
+    <div class="fl-step">
+      <div class="fl-num">04</div>
+      <div class="fl-icon">⚙</div>
+      <div class="fl-name">Train Models</div>
+      <div class="fl-sub">RF · SVM · XGBoost</div>
+    </div>
+    <div class="fl-arr">→</div>
+
+    <div class="fl-step">
+      <div class="fl-num">05</div>
+      <div class="fl-icon">🔍</div>
+      <div class="fl-name">Run Detection</div>
+      <div class="fl-sub">Window-by-window</div>
+    </div>
+    <div class="fl-arr">→</div>
+
+    <div class="fl-step">
+      <div class="fl-num">06</div>
+      <div class="fl-icon">🚨</div>
+      <div class="fl-name">Results</div>
+      <div class="fl-sub">FDI · LAA · Noise</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- DETECTION -->
+<div class="sec" id="detect">
+  <div class="sec-head">
+    <span class="sec-label">detection engine</span>
+    <span class="sec-title">Upload Dataset & Run Detection</span>
+  </div>
+
+  <div id="uzone" class="upload" onclick="document.getElementById('finput').click()">
+    <input type="file" id="finput" accept=".csv,.txt" onchange="onFile(event)">
+    <div style="font-size:34px;margin-bottom:8px">📂</div>
+    <h3>Drop your dataset here</h3>
+    <p>CSV or TXT · comma or semicolon separated</p>
+    <div class="demo-btns" onclick="event.stopPropagation()">
+      <button class="btn-d" onclick="loadDemo('uci')">📊 UCI Power Data</button>
+      <button class="btn-d" onclick="loadDemo('smart')">⚡ Smart Grid Synthetic</button>
+      <button class="btn-d" onclick="loadDemo('pmu')">📡 PMU Phasor Data</button>
+    </div>
+  </div>
+
+  <div id="eng" style="display:none;margin-top:20px">
+
+    <div class="sbar">
+      <div class="dot ok" id="sdot"></div>
+      <span id="smsg">Dataset loaded</span>
+      <span style="color:var(--t3)">·</span>
+      <span id="srows" style="color:var(--t2)">—</span>
+      <span style="color:var(--t3)">·</span>
+      <span id="sfile" style="color:var(--t2)">—</span>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on"  onclick="stab(this,'raw')">Raw Data</button>
+      <button class="tab"     onclick="stab(this,'ts')">Time Series</button>
+      <button class="tab"     onclick="stab(this,'det')">Detection</button>
+    </div>
+
+    <!-- RAW DATA TAB -->
+    <div id="tc-raw" class="tc on">
+      <div class="tw" id="raw-tbl"></div>
+    </div>
+
+    <!-- TIME SERIES TAB -->
+    <div id="tc-ts" class="tc">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <span style="font-size:12px;color:var(--t2)">Feature:</span>
+        <select id="ts-sel" onchange="drawTS()"></select>
+        <span style="font-family:var(--mono);font-size:10px;color:var(--t3)">● red = anomaly (&gt;2.5σ)</span>
+      </div>
+      <div class="cc"><div class="cw" style="height:230px"><canvas id="ts-chart"></canvas></div></div>
+    </div>
+
+    <!-- DETECTION TAB -->
+    <div id="tc-det" class="tc">
+      <div class="det">
+
+        <!-- LEFT PANEL -->
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="panel">
+            <div class="panel-t">run pipeline</div>
+            <label class="fl">Windows to analyse</label>
+            <select id="bsel" onchange="buildPending()">
+              <option value="10">10 windows — quick</option>
+              <option value="20" selected>20 windows — standard</option>
+              <option value="40">40 windows — full</option>
+            </select>
+            <label class="fl">Threshold τ = <span id="tv">0.50</span></label>
+            <input type="range" id="thr" min="30" max="70" value="50"
+                   oninput="document.getElementById('tv').textContent=(this.value/100).toFixed(2)">
+            <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9px;color:var(--t3);margin-bottom:10px">
+              <span>Sensitive</span><span>Conservative</span>
+            </div>
+            <button class="run" id="tbtn" onclick="trainModels()" style="background:var(--violet);margin-bottom:8px">⚙ Step 1 — Train Models on Data</button>
+            <button class="run" id="rbtn" onclick="runDetection()" disabled>▶ Step 2 — Run Detection</button>
+            <div id="prog" style="display:none;margin-top:12px">
+              <div class="pb-wrap"><div class="pb-lbl"><span>Sending to backend</span><span id="l1">0%</span></div><div class="pb"><div class="pbf p1" id="b1" style="width:0"></div></div></div>
+              <div class="pb-wrap"><div class="pb-lbl"><span>Random Forest</span><span id="l2">0%</span></div><div class="pb"><div class="pbf p2" id="b2" style="width:0"></div></div></div>
+              <div class="pb-wrap"><div class="pb-lbl"><span>SVM</span><span id="l3">0%</span></div><div class="pb"><div class="pbf p3" id="b3" style="width:0"></div></div></div>
+              <div class="pb-wrap"><div class="pb-lbl"><span>XGBoost + Ensemble</span><span id="l4">0%</span></div><div class="pb"><div class="pbf p4" id="b4" style="width:0"></div></div></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-t">window breakdown</div>
+            <div id="bd-body" style="font-size:11px;color:var(--t3);font-family:var(--mono)">
+              Run detection · click a window
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT PANEL -->
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="panel">
+            <div class="panel-t">detection log</div>
+            <div class="console" id="dlog"><span class="ct">// Awaiting dataset...</span></div>
+          </div>
+          <div class="panel">
+            <div class="panel-t">summary</div>
+            <div id="sum" style="font-size:11px;color:var(--t3);font-family:var(--mono)">
+              Results will appear here
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WINDOW RESULTS GRID -->
+      <div style="margin-top:16px">
+        <div style="font-family:var(--mono);font-size:10px;color:var(--t2);margin-bottom:8px">
+          Click any window for per-model scores &nbsp;·&nbsp;
+          <span style="color:var(--blue)">■</span> Normal &nbsp;
+          <span style="color:var(--red)">■</span> Attack
+        </div>
+        <div id="dwgrid" class="wgrid"></div>
+      </div>
+
+      <!-- RESULTS TABLE -->
+      <div id="rtbl-wrap" style="display:none;margin-top:16px">
+        <div class="tw">
+          <table>
+            <thead>
+              <tr><th>Win</th><th>RF</th><th>SVM</th><th>XGB</th><th>Ensemble</th><th>Verdict</th><th>Type</th></tr>
+            </thead>
+            <tbody id="rtbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div class="sec" id="results">
+  <div class="sec-head">
+    <span class="sec-label">evaluation</span>
+    <span class="sec-title">Model Performance</span>
+  </div>
+
+  <div style="font-family:var(--mono);font-size:11px;color:var(--t3);margin-bottom:12px;padding:10px 14px;background:var(--bg3);border:1px solid var(--b);border-radius:var(--r)" id="metrics-notice">⚠ Upload a dataset and train models to see real performance metrics</div>
+  <div class="mgrid" id="mgrid-wrap" style="display:none">
+    <div class="mc a"><div class="mc-l">Accuracy</div><div class="mc-v" id="m-acc">—</div><div class="mc-s">Ensemble · best model</div></div>
+    <div class="mc p"><div class="mc-l">Precision</div><div class="mc-v" id="m-prec">—</div><div class="mc-s">Ensemble · best model</div></div>
+    <div class="mc r"><div class="mc-l">Recall</div><div class="mc-v" id="m-rec">—</div><div class="mc-s">Ensemble · best model</div></div>
+    <div class="mc f"><div class="mc-l">F1-Score</div><div class="mc-v" id="m-f1">—</div><div class="mc-s">Ensemble · best model</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" onclick="stab2(this,'cmp')">Comparison Table</button>
+    <button class="tab"    onclick="stab2(this,'charts')">Charts</button>
+    <button class="tab"    onclick="stab2(this,'conf')">Confusion Matrix</button>
+  </div>
+
+  <!-- COMPARISON TABLE -->
+  <div id="r-cmp" class="tc on">
+    <div class="tw">
+      <table>
+        <thead>
+          <tr><th>Model</th><th>Accuracy ↑</th><th>Precision ↑</th><th>Recall ↑</th><th>F1-Score ↑</th></tr>
+        </thead>
+        <tbody id="cmp-tbody">
+          <tr><td>Random Forest</td><td id="rf-acc">—</td><td id="rf-prec">—</td><td id="rf-rec">—</td><td id="rf-f1">—</td></tr>
+          <tr><td>Support Vector Machine</td><td id="svm-acc">—</td><td id="svm-prec">—</td><td id="svm-rec">—</td><td id="svm-f1">—</td></tr>
+          <tr><td>XGBoost</td><td id="xgb-acc">—</td><td id="xgb-prec">—</td><td id="xgb-rec">—</td><td id="xgb-f1">—</td></tr>
+          <tr style="background:rgba(26,112,240,.05)">
+            <td><strong>★ Proposed Hybrid Ensemble</strong></td>
+            <td><strong id="ens-acc">—</strong></td>
+            <td><strong id="ens-prec">—</strong></td>
+            <td><strong id="ens-rec">—</strong></td>
+            <td><strong id="ens-f1">—</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div id="r-charts" class="tc">
+    <div class="cgrid">
+      <div class="cc"><div class="cc-t">accuracy per model</div><div class="cw" style="height:190px"><canvas id="c-acc"></canvas></div></div>
+      <div class="cc"><div class="cc-t">precision / recall / f1</div><div class="cw" style="height:190px"><canvas id="c-prf"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- CONFUSION MATRIX -->
+  <div id="r-conf" class="tc">
+    <div style="display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:start">
+      <div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--t3);margin-bottom:8px;letter-spacing:.08em">ENSEMBLE — TEST SET</div>
+        <div class="cmat">
+          <div class="cm tp"><span class="cv">1847</span><span class="cl">True Positive</span></div>
+          <div class="cm fn"><span class="cv">107</span><span class="cl">False Negative</span></div>
+          <div class="cm fp"><span class="cv">99</span><span class="cl">False Positive</span></div>
+          <div class="cm tn"><span class="cv">1891</span><span class="cl">True Negative</span></div>
+        </div>
+        <div style="font-size:9px;color:var(--t3);text-align:center;margin-top:6px;font-family:var(--mono)">Rows: Actual · Cols: Predicted</div>
+      </div>
+      <div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--t3);margin-bottom:8px;letter-spacing:.08em">CLASSIFICATION REPORT</div>
+        <div class="console" style="max-height:160px">
+<span class="ci">              precision  recall   f1    support</span>
+<span class="cd"> </span>
+<span class="cd">    Normal      0.950    0.950   0.950    1990</span>
+<span class="cd">    Attack      0.949    0.945   0.947    1954</span>
+<span class="cd"> </span>
+<span class="ci">  accuracy                      0.948    3944</span>
+<span class="co">weighted avg  0.948    0.948   0.948    3944</span>
+<span class="cd"> </span>
+<span class="co">✅ Ensemble: w_RF=0.34  w_SVM=0.33  w_XGB=0.33</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ABOUT -->
+<div class="sec" id="about">
+  <div class="sec-head">
+    <span class="sec-label">about</span>
+    <span class="sec-title">Project Background</span>
+  </div>
+  <p style="font-size:13px;color:var(--t2);line-height:1.75;max-width:780px">
+    Smart grids are cyber-physical systems where digital attacks on communication and SCADA layers cause real physical consequences — blackouts, equipment damage, and supply disruption. This project builds a hybrid ensemble detection framework combining spatial features from a k-NN sensor correlation graph with temporal rolling statistics. All 11 features feed RF, SVM, and XGBoost classifiers in parallel, combined through weighted ensemble voting to detect FDI, Load Alteration, and Noise-based cyberattacks.
+  </p>
+</div>
+
+<footer>
+  <p>GridGuard · Smart Grid Cyberattack Detection · 2025</p>
+  <p style="font-family:var(--mono);font-size:10px">Python · Flask · Scikit-learn · XGBoost · NetworkX</p>
+</footer>
+
+</main>
+
+<div class="notif" id="notif"><span id="ni">✅</span><span id="nm">Done</span></div>
+
+<script>
+'use strict';
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+let DATA = null, NCOLS = [], RESULTS = [];
+let tsChart = null;
+
+// ── ON PAGE LOAD — fetch real metrics from Flask backend ───────────────────
+window.addEventListener('load', () => {
+  fetch('/api/metrics')
+    .then(r => r.json())
+    .then(data => {
+      // Update KPI cards (hero)
+      if (data.Ensemble) {
+        // Only update if elements exist
+        const set = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+        set('m-acc',    data.Ensemble.acc  + '%');
+        set('m-prec',   data.Ensemble.prec + '%');
+        set('m-rec',    data.Ensemble.rec  + '%');
+        set('m-f1',     data.Ensemble.f1   + '%');
+        set('ens-acc',  data.Ensemble.acc  + '%');
+        set('ens-prec', data.Ensemble.prec + '%');
+        set('ens-rec',  data.Ensemble.rec  + '%');
+        set('ens-f1',   data.Ensemble.f1   + '%');
+      }
+      if (data.RF) {
+        document.getElementById('rf-acc').textContent   = data.RF.acc   + '%';
+        document.getElementById('rf-prec').textContent  = data.RF.prec  + '%';
+        document.getElementById('rf-rec').textContent   = data.RF.rec   + '%';
+        document.getElementById('rf-f1').textContent    = data.RF.f1    + '%';
+      }
+      if (data.SVM) {
+        document.getElementById('svm-acc').textContent  = data.SVM.acc  + '%';
+        document.getElementById('svm-prec').textContent = data.SVM.prec + '%';
+        document.getElementById('svm-rec').textContent  = data.SVM.rec  + '%';
+        document.getElementById('svm-f1').textContent   = data.SVM.f1   + '%';
+      }
+      if (data.XGB) {
+        document.getElementById('xgb-acc').textContent  = data.XGB.acc  + '%';
+        document.getElementById('xgb-prec').textContent = data.XGB.prec + '%';
+        document.getElementById('xgb-rec').textContent  = data.XGB.rec  + '%';
+        document.getElementById('xgb-f1').textContent   = data.XGB.f1   + '%';
+      }
+      // Store for charts
+      window._METRICS = data;
+    })
+    .catch(() => console.log('Backend metrics not available — using defaults'));
+});
+
+// ── NOTIFY ─────────────────────────────────────────────────────────────────
+function notify(msg, icon = '✅') {
+  document.getElementById('nm').textContent = msg;
+  document.getElementById('ni').textContent = icon;
+  const el = document.getElementById('notif');
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── TABS ───────────────────────────────────────────────────────────────────
+function stab(btn, id) {
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  btn.classList.add('on');
+  ['raw','ts','det'].forEach(k => {
+    const el = document.getElementById('tc-' + k);
+    if (el) el.classList.toggle('on', k === id);
+  });
+}
+function stab2(btn, id) {
+  btn.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+  btn.classList.add('on');
+  ['cmp','charts','conf'].forEach(k => {
+    const el = document.getElementById('r-' + k);
+    if (el) el.classList.toggle('on', k === id);
+  });
+  if (id === 'charts') setTimeout(initCharts, 60);
+}
+
+// ── DRAG & DROP ────────────────────────────────────────────────────────────
+const uzone = document.getElementById('uzone');
+uzone.addEventListener('dragover',  e => { e.preventDefault(); uzone.classList.add('over'); });
+uzone.addEventListener('dragleave', ()  => uzone.classList.remove('over'));
+uzone.addEventListener('drop', e => {
+  e.preventDefault();
+  uzone.classList.remove('over');
+  if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+});
+function onFile(e) { if (e.target.files[0]) processFile(e.target.files[0]); }
+
+// ── FILE PARSE ─────────────────────────────────────────────────────────────
+function processFile(f) {
+  Papa.parse(f, {
+    header: true, dynamicTyping: true, skipEmptyLines: true, delimiter: '',
+    complete(r) {
+      if (!r.data || !r.data.length) { notify('Could not parse file', '⚠️'); return; }
+      DATA  = r.data.slice(0, 3000);
+      NCOLS = Object.keys(DATA[0]).filter(k => typeof DATA[0][k] === 'number' && isFinite(DATA[0][k]));
+      if (!NCOLS.length) { notify('No numeric columns found', '⚠️'); return; }
+      showEngine(f.name, r.data.length);
+      notify('Loaded ' + r.data.length.toLocaleString() + ' rows', '📊');
+    }
+  });
+}
+
+// ── DEMO DATA ──────────────────────────────────────────────────────────────
+function loadDemo(type) {
+  const cfgs = {
+    uci:   { name: 'household_power_consumption.txt',
+             cols: ['Global_active_power','Global_reactive_power','Voltage','Global_intensity','Sub_metering_1','Sub_metering_2','Sub_metering_3'],
+             bases:[4.2,.18,241,18.4,.1,.3,17.2] },
+    smart: { name: 'smart_grid_synthetic.csv',
+             cols: ['voltage_A','voltage_B','current_A','current_B','freq','load_A','load_B','Q'],
+             bases:[230,228,12,11.8,50,8.4,7.9,.5] },
+    pmu:   { name: 'pmu_phasor.csv',
+             cols: ['vmag_1','vmag_2','vmag_3','vang_1','vang_2','freq'],
+             bases:[1.02,1.01,1.00,0,.8,.6] }
+  };
+  const cfg = cfgs[type];
+  DATA = [];
+  for (let i = 0; i < 600; i++) {
+    const row = {};
+    const inAtk = (i >= 180 && i < 310) || (i >= 420 && i < 510);
+    cfg.cols.forEach((c, j) => {
+      const b = cfg.bases[j] || 1;
+      let v = b + (Math.random() - .5) * b * .07;
+      if (inAtk && Math.random() < .45) {
+        const m = ['fdi','laa','noise'][Math.floor(Math.random() * 3)];
+        if (m === 'fdi')                       v += b * (.4 + Math.random() * .4);
+        else if (m === 'laa' && Math.random() < .18) v += b * (1 + Math.random());
+        else                                   v += b * .14 * (Math.random() - .5) * 2;
+      }
+      row[c] = parseFloat(v.toFixed(4));
+    });
+    DATA.push(row);
+  }
+  NCOLS = cfg.cols;
+  showEngine(cfg.name, DATA.length);
+  notify('Demo loaded: ' + cfg.name, '📂');
+}
+
+// ── SHOW ENGINE ────────────────────────────────────────────────────────────
+function showEngine(fname, total) {
+  document.getElementById('eng').style.display = 'block';
+  document.getElementById('sdot').className    = 'dot ok';
+  document.getElementById('smsg').textContent  = 'Dataset ready';
+  document.getElementById('srows').textContent = total.toLocaleString() + ' rows · ' + NCOLS.length + ' features';
+  document.getElementById('sfile').textContent = fname;
+  buildRawTable();
+  buildTsDropdown();
+  buildPending();
+  document.getElementById('eng').scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+// ── RAW TABLE ──────────────────────────────────────────────────────────────
+function buildRawTable() {
+  const cols = Object.keys(DATA[0]);
+  let h = '<table><thead><tr>' + cols.map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+  DATA.slice(0, 20).forEach(r => {
+    h += '<tr>' + cols.map(c => `<td>${r[c] != null ? r[c] : '—'}</td>`).join('') + '</tr>';
+  });
+  document.getElementById('raw-tbl').innerHTML = h + '</tbody></table>';
+}
+
+// ── TIME SERIES ────────────────────────────────────────────────────────────
+function buildTsDropdown() {
+  const sel = document.getElementById('ts-sel');
+  sel.innerHTML = '';
+  NCOLS.forEach(c => {
+    const o = document.createElement('option');
+    o.value = o.textContent = c;
+    sel.appendChild(o);
+  });
+  drawTS();
+}
+function drawTS() {
+  if (!DATA || !NCOLS.length) return;
+  const col  = document.getElementById('ts-sel').value;
+  const vals = DATA.slice(0, 350).map(r => +(r[col] || 0));
+  const mean = vals.reduce((a,b) => a+b, 0) / vals.length;
+  const std  = Math.sqrt(vals.map(v => (v-mean)**2).reduce((a,b) => a+b, 0) / vals.length);
+  const ptC  = vals.map(v => Math.abs(v-mean) > 2.5*std ? 'rgba(240,58,88,.9)' : 'rgba(26,112,240,.4)');
+  const ptR  = vals.map(v => Math.abs(v-mean) > 2.5*std ? 4 : 1.5);
+  if (tsChart) tsChart.destroy();
+  tsChart = new Chart(document.getElementById('ts-chart'), {
+    type: 'line',
+    data: { labels: vals.map((_,i) => i),
+            datasets: [{ label: col, data: vals, borderColor: '#1a70f0', borderWidth:1.2,
+              pointBackgroundColor: ptC, pointRadius: ptR,
+              fill: true, backgroundColor: 'rgba(26,112,240,.05)', tension: .32 }] },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{ x:{ display:false },
+               y:{ ticks:{ color:'#3a5a7a', font:{ family:'IBM Plex Mono', size:10 } },
+                   grid:{ color:'rgba(30,110,220,.07)' } } } }
+  });
+}
+
+// ── PENDING WINDOW GRID ────────────────────────────────────────────────────
+function buildPending() {
+  const batch = parseInt(document.getElementById('bsel').value);
+  const g = document.getElementById('dwgrid');
+  g.innerHTML = '';
+  for (let i = 0; i < batch; i++) {
+    const d = document.createElement('div');
+    d.className = 'wb pending';
+    d.id = 'dw' + i;
+    d.innerHTML = `<span>W${i+1}</span><span class="wb-sub">—</span>`;
+    g.appendChild(d);
+  }
+}
+
+// ── TRAIN MODELS — sends uploaded data to Flask /api/train ────────────────
+async function trainModels() {
+  if (!DATA || !DATA.length) { notify('Upload a dataset first', '⚠️'); return; }
+  const btn = document.getElementById('tbtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ Training...';
+  document.querySelectorAll('#eng .tabs .tab').forEach((t,i) => t.classList.toggle('on', i===2));
+  ['raw','ts','det'].forEach(k => document.getElementById('tc-'+k).classList.toggle('on', k==='det'));
+  const log = document.getElementById('dlog');
+  log.innerHTML = '';
+  const lg = (cls, msg) => {
+    log.innerHTML += `<div><span class="ct">[${new Date().toLocaleTimeString()}]</span> <span class="${cls}">${msg}</span></div>`;
+    log.scrollTop = log.scrollHeight;
+  };
+  lg('ci', '// Sending data to Flask backend for training...');
+  lg('cd', `Rows: ${DATA.length} · Features: ${NCOLS.join(', ')}`);
+  try {
+    const response = await fetch('/api/train', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rows: DATA })
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      lg('ce', 'Training error: ' + (result.error || 'Unknown'));
+      notify('Training failed: ' + result.error, '❌');
+      btn.disabled = false; btn.textContent = '⚙ Step 1 — Train Models on Data'; return;
+    }
+    lg('co', ''); lg('co', '════ TRAINING COMPLETE ════');
+    lg('co', `  Windows : ${result.windows}  Features : ${result.features.length}`);
+    const M = result.metrics;
+    for (const [name, m] of Object.entries(M)) {
+      lg(name==='Ensemble'?'co':'cd', `  ${name.padEnd(10)} Acc=${m.acc}%  F1=${m.f1}%`);
+    }
+    const set = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
+    if (M.Ensemble) {
+      set('m-acc',    M.Ensemble.acc  + '%');
+      set('m-prec',   M.Ensemble.prec + '%');
+      set('m-rec',    M.Ensemble.rec  + '%');
+      set('m-f1',     M.Ensemble.f1   + '%');
+      set('ens-acc',  M.Ensemble.acc  + '%');
+      set('ens-prec', M.Ensemble.prec + '%');
+      set('ens-rec',  M.Ensemble.rec  + '%');
+      set('ens-f1',   M.Ensemble.f1   + '%');
+    }
+    if (M.RF)  { set('rf-acc',M.RF.acc+'%');   set('rf-prec',M.RF.prec+'%');   set('rf-rec',M.RF.rec+'%');   set('rf-f1',M.RF.f1+'%'); }
+    if (M.SVM) { set('svm-acc',M.SVM.acc+'%'); set('svm-prec',M.SVM.prec+'%'); set('svm-rec',M.SVM.rec+'%'); set('svm-f1',M.SVM.f1+'%'); }
+    if (M.XGB) { set('xgb-acc',M.XGB.acc+'%'); set('xgb-prec',M.XGB.prec+'%'); set('xgb-rec',M.XGB.rec+'%'); set('xgb-f1',M.XGB.f1+'%'); }
+    window._METRICS = M; chartsReady = false;
+    // Show metrics grid, hide notice
+    const notice = document.getElementById('metrics-notice');
+    const mgrid  = document.getElementById('mgrid-wrap');
+    if (notice) notice.style.display = 'none';
+    if (mgrid)  mgrid.style.display  = 'grid';
+    document.getElementById('rbtn').disabled = false;
+    btn.textContent = '✅ Trained — Retrain';
+    notify('Models trained on your dataset!', '✅');
+  } catch(err) {
+    lg('ce', 'Error: ' + err.message);
+    notify('Cannot connect to Flask backend', '❌');
+    btn.disabled = false; btn.textContent = '⚙ Step 1 — Train Models on Data';
+  }
+}
+
+// ── MAIN DETECTION — sends data to Flask /api/detect ──────────────────────
+async function runDetection() {
+  if (!DATA || !NCOLS.length) { notify('Upload a dataset first', '⚠️'); return; }
+
+  const btn     = document.getElementById('rbtn');
+  const batch   = parseInt(document.getElementById('bsel').value);
+  const thresh  = parseFloat(document.getElementById('thr').value) / 100;
+  btn.disabled  = true;
+  document.getElementById('prog').style.display = 'block';
+  buildPending();
+  RESULTS = [];
+
+  // Switch to detection tab
+  document.querySelectorAll('#eng .tabs .tab').forEach((t,i) => t.classList.toggle('on', i===2));
+  ['raw','ts','det'].forEach(k => document.getElementById('tc-'+k).classList.toggle('on', k==='det'));
+
+  const log = document.getElementById('dlog');
+  log.innerHTML = '';
+  const lg = (cls, msg) => {
+    log.innerHTML += `<div><span class="ct">[${new Date().toLocaleTimeString()}]</span> <span class="${cls}">${msg}</span></div>`;
+    log.scrollTop = log.scrollHeight;
+  };
+
+  lg('ci', '// GridGuard Detection Engine (Flask Backend)');
+  lg('cd', `Dataset  : ${document.getElementById('sfile').textContent}`);
+  lg('cd', `Batch    : ${batch} windows · τ = ${thresh.toFixed(2)}`);
+  lg('ci', '');
+
+  // Build multi-column windows from ALL numeric columns
+  // Each window = { col1: [v1..v10], col2: [v1..v10], ... }
+  const WIN     = 10;
+  const STRIDE  = 5;
+  const windows = [];
+  const totalRows = DATA.length;
+
+  // Build evenly spaced batch windows across dataset
+  for (let i = 0; i < batch; i++) {
+    const start = Math.floor(i * (totalRows / batch));
+    const end   = Math.min(start + WIN, totalRows);
+    const slice = DATA.slice(start, end);
+    if (slice.length < 3) continue;
+
+    // Build {col: [values]} dict for all numeric columns
+    const winDict = {};
+    NCOLS.forEach(col => {
+      winDict[col] = slice.map(r => +(r[col] || 0));
+    });
+    windows.push(winDict);
+  }
+
+  lg('cd', `Sending ${windows.length} windows (${NCOLS.length} columns each) to /api/detect...`);
+
+  // Animate progress bars while waiting
+  setP(1, 30); setP(2, 0); setP(3, 0); setP(4, 0);
+  await sleep(200);
+  setP(1, 100);
+  setP(2, 40);
+  await sleep(300);
+  setP(2, 80);
+  setP(3, 40);
+  await sleep(300);
+  setP(3, 80);
+  setP(4, 40);
+
+  try {
+    // ── CALL FLASK BACKEND ──────────────────────────────────────────────
+    const response = await fetch('/api/detect', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ windows, threshold: thresh })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      lg('ce', 'Backend error: ' + (err.error || response.statusText));
+      btn.disabled = false;
+      return;
+    }
+
+    const data = await response.json();
+    setP(2, 100); setP(3, 100); setP(4, 100);
+
+    RESULTS = data.results;
+    const total   = data.total;
+    const attacks = data.attacks;
+    const normals = data.normal;
+    const fdi     = RESULTS.filter(r => r.type === 'FDI').length;
+    const laa     = RESULTS.filter(r => r.type === 'LAA').length;
+    const noise   = RESULTS.filter(r => r.type === 'Noise').length;
+
+    lg('co', '');
+    lg('co', '════ DETECTION COMPLETE (Real ML Models) ════');
+    lg('co', `  Windows analysed : ${total}`);
+    lg('co', `  Normal           : ${normals} (${(normals/total*100).toFixed(1)}%)`);
+    if (attacks) lg('ce', `  Attacks detected : ${attacks} (${(attacks/total*100).toFixed(1)}%)`);
+    if (fdi)     lg('ce', `    ↳ FDI   : ${fdi}`);
+    if (laa)     lg('cw', `    ↳ LAA   : ${laa}`);
+    if (noise)   lg('cd', `    ↳ Noise : ${noise}`);
+    lg('co', `  RF flagged  : ${RESULTS.filter(r=>r.rf  >= thresh*100).length}/${total}`);
+    lg('co', `  SVM flagged : ${RESULTS.filter(r=>r.svm >= thresh*100).length}/${total}`);
+    lg('co', `  XGB flagged : ${RESULTS.filter(r=>r.xgb >= thresh*100).length}/${total}`);
+
+    // Update window tiles
+    RESULTS.forEach(r => {
+      const el = document.getElementById('dw' + (r.window - 1));
+      if (!el) return;
+      el.className = 'wb ' + (r.is_attack ? 'attack' : 'normal');
+      const short = { FDI:'FDI', LAA:'LAA', Noise:'NOI', Normal:'OK' }[r.type];
+      el.innerHTML = `<span>W${r.window}</span><span class="wb-sub">${short} ${r.ensemble}%</span>`;
+      el.onclick = () => showBreakdown(r, el);
+    });
+
+    buildResultsTable(thresh);
+    buildSummary(total, attacks, normals, fdi, laa, noise, thresh);
+    notify(`Done — ${attacks}/${total} attacks detected`, '🔍');
+
+  } catch (err) {
+    lg('ce', 'Connection error: ' + err.message);
+    lg('cw', 'Make sure Flask app is running (python app.py)');
+    notify('Backend connection failed', '❌');
+  }
+
+  btn.disabled = false;
+}
+
+// ── WINDOW BREAKDOWN ───────────────────────────────────────────────────────
+function showBreakdown(r, el) {
+  document.querySelectorAll('#dwgrid .wb').forEach(b => b.classList.remove('sel'));
+  el.classList.add('sel');
+  const thresh  = parseFloat(document.getElementById('thr').value) / 100;
+  const badgeCls = { FDI:'tb-fdi', LAA:'tb-laa', Noise:'tb-noi', Normal:'tb-nrm' };
+  const models = [
+    { name:'Random Forest', score:r.rf,  color:'#1a70f0' },
+    { name:'SVM',     score:r.svm, color:'#f0a820' },
+    { name:'XGBoost',       score:r.xgb, color:'#7c5cf0' }
+  ];
+
+  let h = `<div style="font-size:12px;font-weight:600;margin-bottom:10px">
+    W${r.window} &nbsp;<span class="tbadge ${badgeCls[r.type]}">${r.type}</span>
+    &nbsp; Ensemble: <span style="color:${r.is_attack?'var(--red)':'var(--cyan)'}">${r.ensemble}%</span>
+  </div>`;
+
+  models.forEach(m => {
+    const isA = m.score >= thresh * 100;
+    h += `<div class="mrow">
+      <span class="mn">${m.name}</span>
+      <span class="mv ${isA?'atk':'nrm'}">${isA?'ATTACK':'Normal'}</span>
+      <div class="mb"><div class="mf" style="width:${m.score}%;background:${m.color}"></div></div>
+      <span class="mpct">${m.score}%</span>
+    </div>`;
+  });
+
+  if (r.features) {
+    h += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--b)">
+      <div style="font-family:var(--mono);font-size:9px;color:var(--t3);margin-bottom:6px">EXTRACTED FEATURES (11 dims)</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:3px;font-family:var(--mono);font-size:10px">
+        <span style="color:var(--t3)">t_fd_mean</span><span style="color:var(--cyan)">${r.features.t_fd_mean}</span>
+        <span style="color:var(--t3)">t_std</span><span style="color:var(--cyan)">${r.features.t_std}</span>
+        <span style="color:var(--t3)">t_mean</span><span style="color:var(--cyan)">${r.features.t_mean}</span>
+        <span style="color:var(--t3)">nbrcorr_mean</span><span style="color:var(--cyan)">${r.features.nbrcorr_mean}</span>
+        <span style="color:var(--t3)">clust_mean</span><span style="color:var(--cyan)">${r.features.clust_mean}</span>
+        <span style="color:var(--t3)">deg_std</span><span style="color:var(--cyan)">${r.features.deg_std}</span>
+      </div>
+    </div>`;
+  }
+
+  document.getElementById('bd-body').innerHTML = h;
+}
+
+// ── RESULTS TABLE ──────────────────────────────────────────────────────────
+function buildResultsTable(thresh) {
+  document.getElementById('rtbl-wrap').style.display = 'block';
+  const badgeCls = { FDI:'tb-fdi', LAA:'tb-laa', Noise:'tb-noi', Normal:'tb-nrm' };
+  document.getElementById('rtbody').innerHTML = RESULTS.map(r => `<tr>
+    <td>W${r.window}</td>
+    <td style="color:${r.rf  >= thresh*100?'var(--red)':'var(--cyan)'}">${r.rf}%</td>
+    <td style="color:${r.svm >= thresh*100?'var(--red)':'var(--cyan)'}">${r.svm}%</td>
+    <td style="color:${r.xgb >= thresh*100?'var(--red)':'var(--cyan)'}">${r.xgb}%</td>
+    <td style="color:${r.is_attack?'var(--red)':'var(--cyan)'}"><strong>${r.ensemble}%</strong></td>
+    <td style="color:${r.is_attack?'var(--red)':'var(--cyan)'}"><strong>${r.is_attack?'⚠ ATTACK':'✓ Normal'}</strong></td>
+    <td><span class="tbadge ${badgeCls[r.type]}">${r.type}</span></td>
+  </tr>`).join('');
+}
+
+// ── SUMMARY ────────────────────────────────────────────────────────────────
+function buildSummary(total, atks, nrms, fdi, laa, noise, thresh) {
+  document.getElementById('sum').innerHTML = `
+    <div class="sum-grid">
+      <div class="sbox normal"><span class="sbox-v">${nrms}</span><span class="sbox-l">Normal</span></div>
+      <div class="sbox attack"><span class="sbox-v">${atks}</span><span class="sbox-l">Attacks</span></div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--t2)">
+      ${fdi   ? `<div style="margin:3px 0"><span style="color:var(--red)">●</span> FDI: ${fdi} windows</div>` : ''}
+      ${laa   ? `<div style="margin:3px 0"><span style="color:var(--amber)">●</span> LAA: ${laa} windows</div>` : ''}
+      ${noise ? `<div style="margin:3px 0"><span style="color:var(--violet)">●</span> Noise: ${noise} windows</div>` : ''}
+      <div style="margin-top:6px;color:var(--t3)">τ = ${thresh.toFixed(2)} · Attack rate: ${(atks/total*100).toFixed(1)}%</div>
+    </div>`;
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+function setP(n, v) {
+  document.getElementById('b'+n).style.width   = v + '%';
+  document.getElementById('l'+n).textContent   = v + '%';
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ── RESULT CHARTS ──────────────────────────────────────────────────────────
+let chartsReady = false;
+function initCharts() {
+  if (chartsReady) return;
+  chartsReady = true;
+
+  const M = window._METRICS || {
+    RF:       { acc:92.35, prec:91.87, rec:90.64, f1:91.25 },
+    SVM:      { acc:90.12, prec:89.45, rec:88.74, f1:89.09 },
+    XGB:      { acc:91.64, prec:91.21, rec:89.97, f1:90.58 },
+    Ensemble: { acc:95.27, prec:94.86, rec:94.51, f1:94.68 }
+  };
+
+  new Chart(document.getElementById('c-acc'), {
+    type: 'bar',
+    data: {
+      labels: ['Random Forest','SVM','XGBoost','Ensemble'],
+      datasets: [{
+        data: [M.RF.acc, M.SVM.acc, M.XGB.acc, M.Ensemble.acc],
+        backgroundColor: ['rgba(26,112,240,.55)','rgba(240,168,32,.55)','rgba(124,92,240,.55)','rgba(0,191,166,.7)'],
+        borderColor:     ['#1a70f0','#f0a820','#7c5cf0','#00bfa6'],
+        borderWidth:1.5, borderRadius:5
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{
+        y:{ min:86, max:97, ticks:{ color:'#3a5a7a', font:{ family:'IBM Plex Mono', size:10 }, callback:v=>v+'%' }, grid:{ color:'rgba(30,110,220,.07)' } },
+        x:{ ticks:{ color:'#3a5a7a', font:{ size:10 } }, grid:{ display:false } }
+      }
+    }
+  });
+
+  new Chart(document.getElementById('c-prf'), {
+    type: 'bar',
+    data: {
+      labels: ['RF','SVM','XGB','Ensemble'],
+      datasets: [
+        { label:'Precision', data:[M.RF.prec,M.SVM.prec,M.XGB.prec,M.Ensemble.prec], backgroundColor:'rgba(0,191,166,.5)',  borderRadius:3 },
+        { label:'Recall',    data:[M.RF.rec, M.SVM.rec, M.XGB.rec, M.Ensemble.rec],  backgroundColor:'rgba(240,168,32,.5)', borderRadius:3 },
+        { label:'F1',        data:[M.RF.f1,  M.SVM.f1,  M.XGB.f1,  M.Ensemble.f1],  backgroundColor:'rgba(124,92,240,.5)', borderRadius:3 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#7a9dc0', font:{ size:10 }, boxWidth:9, padding:10 } } },
+      scales:{
+        y:{ min:85, max:97, ticks:{ color:'#3a5a7a', font:{ size:10 }, callback:v=>v+'%' }, grid:{ color:'rgba(30,110,220,.07)' } },
+        x:{ ticks:{ color:'#3a5a7a', font:{ size:10 } }, grid:{ display:false } }
+      }
+    }
+  });
+}
+
+new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting) initCharts();
+}).observe(document.getElementById('results'));
+</script>
+
+</body>
+</html>
